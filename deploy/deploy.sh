@@ -87,7 +87,17 @@ wait_db_healthy() {
     done
 }
 
-http_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$WEB_URL" 2>/dev/null || true; }
+# HTTP code of WEB_URL; reports "PHP-ERROR" when the page answers but shows a PHP fatal error
+http_code() {
+    local body code
+    body="$(curl -s --max-time 10 -w '\n%{http_code}' "$WEB_URL" 2>/dev/null || true)"
+    code="$(printf '%s' "$body" | tail -n 1)"
+    if printf '%s' "$body" | grep -qiE 'Fatal error|Uncaught (Error|Exception)'; then
+        echo "PHP-ERROR"
+    else
+        echo "$code"
+    fi
+}
 
 wait_web() {
     local timeout="${1:-600}" waited=0 code
@@ -95,6 +105,7 @@ wait_web() {
     while :; do
         code="$(http_code)"
         case "$code" in 200|301|302) c_ok "Web app is answering (HTTP $code)."; return 0 ;; esac
+        [ "$code" = "PHP-ERROR" ] && die "Web app shows a PHP fatal error at $WEB_URL - is hydropacifique/include/config_plateform.php present? Check: $0 logs web"
         [ "$waited" -ge "$timeout" ] && die "Web app not answering after ${timeout}s (last HTTP '$code') - check: $0 logs web"
         sleep 5; waited=$((waited + 5))
     done
