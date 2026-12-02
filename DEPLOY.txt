@@ -1,0 +1,42 @@
+HYDRO PACIFIQUE - DEPLOYMENT (production server)
+================================================
+
+Requirements: Linux server with Docker and Docker Compose.
+
+1. COPY
+   Copy the whole "production" folder to the server, then:
+     cd production
+
+2. CONFIGURE (before the first start)
+   - .env               : WEB_PORT (default 8080); WEB_BIND=127.0.0.1 if a reverse
+                          proxy (https) sits in front, 0.0.0.0 to expose directly.
+   - docker-compose.yml : change MYSQL_ROOT_PASSWORD and MYSQL_PASSWORD;
+                          remove the db "ports: 3307" lines (DB stays internal).
+   - hydropacifique/include/config_plateform.php    :
+        DB_SERVER_PASSWORD = the new MYSQL_PASSWORD
+        HTTP_SERVER        = the server address, e.g. https://hydro.example.org/
+
+3. START
+     ./deploy/deploy.sh start
+   First start takes a few minutes (creates the database, installs PHP libs).
+
+4. LOAD THE DATABASE
+     ./deploy/deploy.sh restore database/hydropacifique_production_20261203.sql.gz --yes
+
+5. CHECK
+     ./deploy/deploy.sh status
+   Open http://<server>:8080  (WEB_PORT in .env)  -  login: anuj
+
+DAILY USE
+     ./deploy/deploy.sh status     state of the system
+     ./deploy/deploy.sh stop       stop (data is kept)
+     ./deploy/deploy.sh start      backup DB, then start
+     ./deploy/deploy.sh backup     backup now  (saved in deploy/backups/)
+     ./deploy/deploy.sh restore <file.sql.gz>
+     ./deploy/deploy.sh logs web   logs (web or db)
+
+NIGHTLY BACKUP (crontab -e)
+     0 2 * * * /path/to/production/deploy/deploy.sh backup >> /var/log/hp-backup.log 2>&1
+   Copy deploy/backups/ to another machine regularly.
+
+NEVER run "docker compose down -v" : it deletes the database.
